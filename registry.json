@@ -1,0 +1,15 @@
+[
+  {
+    "name": "terminal-bench-community",
+    "version": "1.0",
+    "description": "Community-contributed terminal benchmark tasks for evaluating AI agents",
+    "tasks": [
+      {
+        "name": "hello-world",
+        "git_url": "https://github.com/laude-institute/terminal-bench.git",
+        "git_commit_id": "main",
+        "path": "tasks/hello-world"
+      }
+    ]
+  }
+]

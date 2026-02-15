@@ -1,0 +1,67 @@
+name: Validate Task Submission
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tasks/**'
+  pull_request:
+    paths:
+      - 'tasks/**'
+  workflow_dispatch:
+    inputs:
+      task_path:
+        description: 'Path to task directory (e.g., tasks/my-task)'
+        required: false
+        default: ''
+
+jobs:
+  evaluate:
+    uses: Alignerr-Code-Evaluation/harbor-task-evaluator/.github/workflows/evaluate.yml@main
+    with:
+      source_repo: ${{ github.repository }}
+      source_ref: ${{ github.head_ref || github.ref_name }}
+      base_sha: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+      head_sha: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+      event_name: ${{ github.event_name }}
+      manual_task_path: ${{ github.event.inputs.task_path || '' }}
+    secrets: inherit
+    permissions:
+      id-token: write
+      contents: read
+
+  results:
+    needs: [evaluate]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report Results
+        env:
+          STATUS: ${{ needs.evaluate.outputs.status }}
+          TASK_PATH: ${{ needs.evaluate.outputs.task_path }}
+          ORACLE_REWARD: ${{ needs.evaluate.outputs.oracle_reward }}
+          CLAUDE_REWARD: ${{ needs.evaluate.outputs.claude_reward }}
+        run: |
+          echo "========================================"
+          echo "Task Submission Results"
+          echo "========================================"
+          echo "Task: ${TASK_PATH:-N/A}"
+          echo "Status: ${STATUS:-Unknown}"
+          echo "Oracle Reward: ${ORACLE_REWARD:-N/A}"
+          echo "Claude Reward: ${CLAUDE_REWARD:-N/A}"
+          echo ""
+
+          if [[ "$STATUS" == "Accepted" ]]; then
+            echo "✅ Task ACCEPTED for benchmark!"
+          elif [[ "$STATUS" == "No Tasks" ]]; then
+            echo "ℹ️ No task changes detected"
+          elif [[ "$STATUS" == "Multiple Tasks" ]]; then
+            echo "❌ Only one task can be added per commit"
+            exit 1
+          elif [[ -n "$STATUS" ]]; then
+            echo "❌ Task NOT accepted: $STATUS"
+            exit 1
+          else
+            echo "❌ Evaluation failed"
+            exit 1
+          fi
